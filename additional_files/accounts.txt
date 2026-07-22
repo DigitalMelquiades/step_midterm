@@ -1,0 +1,4 @@
+Jose Arcadio Buendia,001,1001,100.00
+Ursula Iguaran,002,0110,122.00
+Aureliano Buendia,003,3225,450.00
+Melquiades,100,3301,1200.00
