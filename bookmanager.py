@@ -1,4 +1,9 @@
+import json
+import os
 from datetime import datetime
+
+BOOKS_FILE = 'additional_files/books.json'
+
 
 class LibraryItem:
     """ Base class representing a generic item that can be stored in a library """
@@ -55,7 +60,7 @@ class Book(LibraryItem):
         print('=' * 16 + '\n')
 
 class BookManager:
-    """ Manages a collection of Book objects: adding, listing and searching """
+    """ Manages a collection of Book objects: adding, listing, searching, and persisting to a JSON file """
 
     def __init__(self) -> None:
         self._books: list[Book] = []
@@ -64,6 +69,7 @@ class BookManager:
         book = Book(title, author, year)
         self._books.append(book)
         return book
+
     def display_all_books(self) -> None:
         if not self._books:
             print("No books to display")
@@ -71,10 +77,74 @@ class BookManager:
         print(f"{'='*5} DISPLAYING {len(self._books)} BOOKS {'='*5}")
         for book in self._books:
             book.display_info()
+
     def search_by_title(self, query: str) -> list[Book]:
         """ Case-insensitive partial match on the title """
         query = query.strip().lower()
         return [book for book in self._books if query in book.title.lower()]
+
+    def load_from_file(self) -> None:
+        """ Reads books from BOOKS_FILE into memory, seeding it with defaults on first run """
+        os.makedirs(os.path.dirname(BOOKS_FILE), exist_ok=True)
+
+        if not os.path.exists(BOOKS_FILE):
+            defaults = [
+                {"title": "One Hundred Years of Solitude", "author": "Gabriel Garcia Marquez", "year": 1967},
+                {"title": "Ficciones", "author": "Jorge Luis Borges", "year": 1941},
+                {"title": "The Circular Ruins", "author": "Jorge Luis Borges", "year": 1941},
+                {"title": "Divine Comedy", "author": "Dante Alighieri", "year": 1321},
+                {"title": "Ulysses", "author": "James Joyce", "year": 1922},
+                {"title": "The Master and Margarita", "author": "Mikhail Bulgakov", "year": 1967},
+                {"title": "Pedro Paramo", "author": "Juan Rulfo", "year": 1955},
+                {"title": "Crane Aux Fleurs Artistiques", "author": "Galaktion Tabidze", "year": 1919},
+                {"title": "Memento Mori", "author": "Terenti Graneli", "year": 1924},
+                {"title": "Thus Spoke Zarathustra", "author": "Friedrich Nietzsche", "year": 1885},
+                {"title": "Faust", "author": "Johann Wolfgang von Goethe", "year": 1808},
+                {"title": "Steppenwolf", "author": "Herman Hesse", "year": 1927},
+                {"title": "Siddhartha", "author": "Herman Hesse", "year": 1922},
+                {"title": "The Silence of the Lambs", "author": "Thomas Harris", "year": 1988},
+                {"title": "The Autumn of the Patriarch", "author": "Gabriel Garcia Marquez", "year": 1975},
+                {"title": "Homo Faber", "author": "Max Frisch", "year": 1957},
+                {"title": "Notes from Underground", "author": "Fyodor Dostoevsky", "year": 1864},
+                {"title": "White Nights", "author": "Fyodor Dostoevsky", "year": 1848},
+                {"title": "Zebulon", "author": "Jemal Karchkhadze", "year": 1988},
+                {"title": "Antonio and David", "author": "Jemal Karchkhadze", "year": 1987},
+                {"title": "1984", "author": "George Orwell", "year": 1948},
+                {"title": "Animal Farm", "author": "George Orwell", "year": 1945},
+                {"title": "The Stranger", "author": "Albert Camus", "year": 1942},
+                {"title": "The Myth of Sisyphus", "author": "Albert Camus", "year": 1942},
+                {"title": "The Metamorphosis", "author": "Franz Kafka", "year": 1915},
+                {"title": "The Great Gatsby", "author": "F. Scott Fitzgerald", "year": 1925},
+                {"title": "The Odyssey", "author": "Homer", "year": 751},
+                {"title": "The Iliad", "author": "Homer", "year": 751},
+                {"title": "El Aleph", "author": "Jorge Luis Borges", "year": 1945},
+            ]
+            with open(BOOKS_FILE, 'w', encoding='utf-8') as file:
+                json.dump(defaults, file, indent=4, ensure_ascii=False)
+
+        try:
+            with open(BOOKS_FILE, 'r', encoding='utf-8') as file:
+                data = json.load(file)
+        except json.JSONDecodeError as err:
+            print(f"[Error] {BOOKS_FILE} is corrupted ({err}). Starting with an empty collection.")
+            return
+
+        if not isinstance(data, list):
+            print(f"[Error] {BOOKS_FILE} does not contain a list of books. Starting with an empty collection.")
+            return
+
+        for entry in data:
+            try:
+                self.add_book(entry['title'], entry['author'], entry['year'])
+            except (ValueError, TypeError, KeyError) as err:
+                print(f"[Error] Skipping invalid entry in {BOOKS_FILE}: {err}")
+
+    def save_to_file(self) -> None:
+        """ Saves the current list of books back into BOOKS_FILE """
+        os.makedirs(os.path.dirname(BOOKS_FILE), exist_ok=True)
+        data = [{"title": b.title, "author": b.author, "year": b.year} for b in self._books]
+        with open(BOOKS_FILE, 'w', encoding='utf-8') as file:
+            json.dump(data, file, indent=4, ensure_ascii=False)
 
 def menu(manager: BookManager) -> None:
     """ Handles the main menu for the Book Management System """
@@ -108,6 +178,7 @@ def menu(manager: BookManager) -> None:
                         return
                 try:
                     manager.add_book(title, author, year)
+                    manager.save_to_file()
                     print("Book added successfully!")
                 except (ValueError, TypeError) as err:
                     print(f"[Error] {err}")
@@ -135,38 +206,10 @@ def menu(manager: BookManager) -> None:
             return
 
 def main() -> None:
-    """ Handles the initialization of the Book Managment System """
+    """ Handles the initialization of the Book Management System """
     print(f"{'=' * 8} WELCOME TO THE BOOK MANAGER {'=' * 8}")
     manager = BookManager()
-    manager.add_book("One Hundred Years of Solitude", "Gabriel Garcia Marquez", 1967)
-    manager.add_book("Ficciones", "Jorge Luis Borges", 1941)
-    manager.add_book("The Circular Ruins", "Jorge Luis Borges", 1941)
-    manager.add_book("Divine Comedy", "Dante Alighieri", 1321)
-    manager.add_book("Ulysses", "James Joyce", 1922)
-    manager.add_book("The Master and Margarita", "Mikhail Bulgakov", 1967)
-    manager.add_book("Pedro Paramo", "Juan Rulfo", 1955)
-    manager.add_book("Crane Aux Fleurs Artistiques", "Galaktion Tabidze", 1919)
-    manager.add_book("Memento Mori", "Terenti Graneli", 1924)
-    manager.add_book("Thus Spoke Zarathustra", "Friedrich Nietzsche", 1885)
-    manager.add_book("Faust", "Johann Wolfgang von Goethe", 1808)
-    manager.add_book("Steppenwolf", "Herman Hesse", 1927)
-    manager.add_book("Siddhartha", "Herman Hesse", 1922)
-    manager.add_book("The Silence of the Lambs", "Thomas Harris", 1988)
-    manager.add_book("The Autumn of the Patriarch", "Gabriel Garcia Marquez", 1975)
-    manager.add_book("Homo Faber", "Max Frisch", 1957)
-    manager.add_book("Notes from Underground", "Fyodor Dostoevsky", 1864)
-    manager.add_book("White Nights", "Fyodor Dostoevsky", 1848)
-    manager.add_book("Zebulon", "Jemal Karchkhadze", 1988)
-    manager.add_book("Antonio and David", "Jemal Karchkhadze", 1987)
-    manager.add_book("1984", "George Orwell", 1948)
-    manager.add_book("Animal Farm", "George Orwell", 1945)
-    manager.add_book("The Stranger", "Albert Camus", 1942)
-    manager.add_book("The Myth of Sisyphus", "Albert Camus", 1942)
-    manager.add_book("The Metamorphosis", "Franz Kafka", 1915)
-    manager.add_book("The Great Gatsby", "F. Scott Fitzgerald", 1925)
-    manager.add_book("The Odyssey", "Homer", 751)
-    manager.add_book("The Iliad", "Homer", 751)
-    manager.add_book("El Aleph", "Jorge Luis Borges", 1945)
+    manager.load_from_file()
     menu(manager)
 
 if __name__ == "__main__":
